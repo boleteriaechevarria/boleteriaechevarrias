@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Boletería Completa</title>
+<style>
+body{font-family:Arial;margin:0;background:#f4f6f9}
+header{background:#003366;color:#fff;text-align:center;padding:20px}
+.container{max-width:1500px;margin:auto;padding:20px}
+.card{background:#fff;padding:20px;margin-bottom:20px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+input,select,button{padding:10px;border:1px solid #ccc;border-radius:5px}
+button{background:#003366;color:#fff;cursor:pointer}
+table{width:100%;border-collapse:collapse}
+th,td{border:1px solid #ddd;padding:8px;text-align:center}
+th{background:#003366;color:white}
+</style>
+</head>
+<body>
+<header><h1>Sistema de Venta de Pasajes</h1></header>
+
+<div class="container">
+
+<div class="card">
+<h2>Cargar Boleto</h2>
+<form id="formulario" class="grid">
+<input id="numero" placeholder="N° Boleto" required>
+<input type="date" id="fechaVenta" required>
+<input type="date" id="fechaViaje" required>
+
+<select id="horario" required>
+<option value="">Horario</option>
+<option>12:30 Santa Elena → Paraná</option>
+<option>18:15 Santa Elena → Paraná</option>
+<option>16:00 Paraná → Santa Elena</option>
+<option>22:00 Paraná → Santa Elena</option>
+</select>
+
+<select id="origen" required>
+<option value="">Origen</option>
+<option>Santa Elena</option><option>Quebracho</option><option>Vizcacheras</option>
+<option>El Solar</option><option>Hernandarias</option><option>Meyer</option>
+<option>Emp. HSK</option><option>HSK</option><option>El Pingo</option>
+<option>Emp. Ruta 12</option><option>Cerrito</option><option>La Picada</option>
+<option>Paraná</option>
+</select>
+
+<select id="destino" required>
+<option value="">Destino</option>
+<option>Santa Elena</option><option>Quebracho</option><option>Vizcacheras</option>
+<option>El Solar</option><option>Hernandarias</option><option>Meyer</option>
+<option>Emp. HSK</option><option>HSK</option><option>El Pingo</option>
+<option>Emp. Ruta 12</option><option>Cerrito</option><option>La Picada</option>
+<option>Paraná</option>
+</select>
+
+<input id="chofer" placeholder="Chofer">
+<input id="vehiculo" placeholder="Vehículo">
+<input type="number" id="importe" placeholder="Importe" required>
+
+<select id="medioPago" required>
+<option value="">Medio de Pago</option>
+<option>Efectivo</option>
+<option>Transferencia</option>
+<option>Débito</option>
+<option>Crédito</option>
+<option>Mercado Pago</option>
+</select>
+
+<input id="comision" readonly placeholder="Comisión 10%">
+<button type="submit">Guardar</button>
+</form>
+</div>
+
+<div class="card">
+<h2>Filtros</h2>
+<input type="date" id="filtroFecha">
+<input type="text" id="filtroBoleto" placeholder="N° boleto">
+<button onclick="filtrar()">Filtrar</button>
+<button onclick="mostrarTodos()">Mostrar Todo</button>
+</div>
+
+<div class="card">
+<h2>Boletos</h2>
+<table>
+<thead>
+<tr>
+<th>Boleto</th><th>F. Venta</th><th>F. Viaje</th><th>Horario</th>
+<th>Origen</th><th>Destino</th><th>Chofer</th><th>Vehículo</th>
+<th>Importe</th><th>Pago</th><th>Comisión</th><th></th>
+</tr>
+</thead>
+<tbody id="tabla"></tbody>
+</table>
+</div>
+
+<div class="card">
+<h2>Totales Generales</h2>
+<p>Total Vendido: $<span id="tv">0</span></p>
+<p>Total Comisión: $<span id="tc">0</span></p>
+</div>
+
+<div class="card">
+<h2>Resumen Diario</h2>
+<table>
+<thead>
+<tr>
+<th>Fecha</th><th>Vendido</th><th>Comisión</th><th>Efectivo</th><th>Transferencia</th>
+<th>Débito</th><th>Crédito</th><th>Mercado Pago</th>
+</tr>
+</thead>
+<tbody id="resumen"></tbody>
+</table>
+</div>
+
+<div class="card">
+<h2>Ocupación por Servicio</h2>
+<table>
+<thead>
+<tr><th>Fecha Viaje</th><th>Horario</th><th>Pasajeros</th></tr>
+</thead>
+<tbody id="ocupacion"></tbody>
+</table>
+</div>
+
+</div>
+
+<script>
+let boletos=JSON.parse(localStorage.getItem("boletos"))||[];
+
+importe.addEventListener("input",()=>{
+ comision.value=((parseFloat(importe.value)||0)*0.10).toFixed(2);
+});
+
+formulario.addEventListener("submit",e=>{
+ e.preventDefault();
+
+ boletos.push({
+ numero:numero.value,
+ fechaVenta:fechaVenta.value,
+ fechaViaje:fechaViaje.value,
+ horario:horario.value,
+ origen:origen.value,
+ destino:destino.value,
+ chofer:chofer.value,
+ vehiculo:vehiculo.value,
+ importe:parseFloat(importe.value),
+ medioPago:medioPago.value,
+ comision:parseFloat(comision.value)
+ });
+
+ guardar();
+ formulario.reset();
+ comision.value="";
+});
+
+function guardar(){
+ localStorage.setItem("boletos",JSON.stringify(boletos));
+ render();
+}
+
+function eliminar(i){
+ boletos.splice(i,1);
+ guardar();
+}
+
+function render(){
+ let totalV=0,totalC=0;
+ tabla.innerHTML="";
+
+ let resumenDia={};
+ let ocup={};
+
+ boletos.forEach((b,i)=>{
+
+ totalV+=b.importe;
+ totalC+=b.comision;
+
+ if(!resumenDia[b.fechaVenta]){
+  resumenDia[b.fechaVenta]={vendido:0,comision:0,efectivo:0,transferencia:0,debito:0,credito:0,mp:0};
+ }
+
+ resumenDia[b.fechaVenta].vendido+=b.importe;
+ resumenDia[b.fechaVenta].comision+=b.comision;
+
+ if(b.medioPago==="Efectivo") resumenDia[b.fechaVenta].efectivo+=b.importe;
+ if(b.medioPago==="Transferencia") resumenDia[b.fechaVenta].transferencia+=b.importe;
+ if(b.medioPago==="Débito") resumenDia[b.fechaVenta].debito+=b.importe;
+ if(b.medioPago==="Crédito") resumenDia[b.fechaVenta].credito+=b.importe;
+ if(b.medioPago==="Mercado Pago") resumenDia[b.fechaVenta].mp+=b.importe;
+
+ let key=b.fechaViaje+"|"+b.horario;
+ ocup[key]=(ocup[key]||0)+1;
+
+ tabla.innerHTML+=`<tr>
+ <td>${b.numero}</td><td>${b.fechaVenta}</td><td>${b.fechaViaje}</td>
+ <td>${b.horario}</td><td>${b.origen}</td><td>${b.destino}</td>
+ <td>${b.chofer}</td><td>${b.vehiculo}</td>
+ <td>$${b.importe.toLocaleString('es-AR')}</td>
+ <td>${b.medioPago}</td>
+ <td>$${b.comision.toLocaleString('es-AR')}</td>
+ <td><button onclick="eliminar(${i})">X</button></td>
+ </tr>`;
+ });
+
+ tv.textContent=totalV.toLocaleString('es-AR');
+ tc.textContent=totalC.toLocaleString('es-AR');
+
+ resumen.innerHTML="";
+ for(let f in resumenDia){
+ let r=resumenDia[f];
+ resumen.innerHTML+=`<tr>
+ <td>${f}</td>
+ <td>$${r.vendido.toLocaleString('es-AR')}</td>
+ <td>$${r.comision.toLocaleString('es-AR')}</td>
+ <td>$${r.efectivo.toLocaleString('es-AR')}</td>
+ <td>$${r.transferencia.toLocaleString('es-AR')}</td>
+ <td>$${r.debito.toLocaleString('es-AR')}</td>
+ <td>$${r.credito.toLocaleString('es-AR')}</td>
+ <td>$${r.mp.toLocaleString('es-AR')}</td>
+ </tr>`;
+ }
+
+ ocupacion.innerHTML="";
+ for(let k in ocup){
+ let p=k.split("|");
+ ocupacion.innerHTML+=`<tr><td>${p[0]}</td><td>${p[1]}</td><td>${ocup[k]}</td></tr>`;
+ }
+}
+
+function filtrar(){
+ const f=filtroFecha.value.toLowerCase();
+ const b=filtroBoleto.value.toLowerCase();
+
+ document.querySelectorAll("#tabla tr").forEach(r=>{
+  let t=r.innerText.toLowerCase();
+  r.style.display=(t.includes(f)&&t.includes(b))?"":"none";
+ });
+}
+
+function mostrarTodos(){
+ filtroFecha.value="";
+ filtroBoleto.value="";
+ document.querySelectorAll("#tabla tr").forEach(r=>r.style.display="");
+}
+
+render();
+</script>
+</body>
+</html>
